@@ -1,5 +1,5 @@
 """
-Макет Telegram-бота для студентов за границей.
+Telegram-бот для студентов за границей.
 Только стандартная библиотека Python — pip и Rust не нужны.
 """
 
@@ -13,17 +13,23 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from content import (
+    SECTIONS,
+    UNIVERSITIES_INTRO,
+    UNIVERSITY_PAGES,
+    WELCOME,
+)
+
 ENV_PATH = Path(__file__).resolve().parent / ".env"
 
-# --- меню по ТЗ ---
 MAIN_MENU = [
     ("universities database", "menu:universities"),
-    ("accommodation", "menu:placeholder:accommodation"),
-    ("list of documents", "menu:placeholder:documents"),
-    ("support", "menu:placeholder:support"),
-    ("communication", "menu:placeholder:communication"),
-    ("local mobility", "menu:placeholder:mobility"),
-    ("Student Life", "menu:placeholder:student_life"),
+    ("accommodation", "menu:section:accommodation"),
+    ("list of documents", "menu:section:documents"),
+    ("support", "menu:section:support"),
+    ("communication", "menu:section:communication"),
+    ("local mobility", "menu:section:mobility"),
+    ("Student Life", "menu:section:student_life"),
 ]
 
 UNIVERSITIES = [
@@ -31,20 +37,6 @@ UNIVERSITIES = [
     ("Polytechnic de Milano", "uni:milano"),
     ("Erasmus University Rotterdam", "uni:erasmus"),
 ]
-
-WELCOME = (
-    "👋 Welcome — sample bot for students moving abroad to study.\n\n"
-    "Choose a section below.\n"
-    "In this mockup only «universities database» opens further."
-)
-
-UNIVERSITIES_TEXT = (
-    "universities database\n\n"
-    "Pick a university (mockup — selection ends here):"
-)
-
-PLACEHOLDER_ALERT = "Макет: раздел пока недоступен"
-UNI_ALERT = "Макет: на этом пункте всё — дальше ничего нет"
 
 
 def load_token() -> str:
@@ -87,6 +79,14 @@ def universities_markup() -> dict:
     return inline_kb(rows)
 
 
+def back_only_markup(target: str = "menu:back") -> dict:
+    return inline_kb([[("← Back", target)]])
+
+
+def back_to_unis_markup() -> dict:
+    return inline_kb([[("← Universities", "menu:universities"), ("⌂ Menu", "menu:back")]])
+
+
 class Telegram:
     def __init__(self, token: str) -> None:
         self.base = f"https://api.telegram.org/bot{token}/"
@@ -115,7 +115,23 @@ class Telegram:
         return payload["result"]
 
     def get_updates(self, offset: int | None) -> list[dict]:
-        return self.call("getUpdates", offset=offset, timeout=50, allowed_updates=json.dumps(["message", "callback_query"]))
+        return self.call(
+            "getUpdates",
+            offset=offset,
+            timeout=50,
+            allowed_updates=json.dumps(["message", "callback_query"]),
+        )
+
+
+def edit(api: Telegram, chat_id: int, message_id: int, text: str, markup: dict) -> None:
+    api.call(
+        "editMessageText",
+        chat_id=chat_id,
+        message_id=message_id,
+        text=text,
+        reply_markup=markup,
+        disable_web_page_preview=True,
+    )
 
 
 def handle_callback(api: Telegram, cq: dict) -> None:
@@ -125,49 +141,31 @@ def handle_callback(api: Telegram, cq: dict) -> None:
     chat_id = message.get("chat", {}).get("id")
     message_id = message.get("message_id")
 
+    api.call("answerCallbackQuery", callback_query_id=cq_id)
+    if not chat_id or not message_id:
+        return
+
     if data == "menu:universities":
-        api.call("answerCallbackQuery", callback_query_id=cq_id)
-        if chat_id and message_id:
-            api.call(
-                "editMessageText",
-                chat_id=chat_id,
-                message_id=message_id,
-                text=UNIVERSITIES_TEXT,
-                reply_markup=universities_markup(),
-            )
+        edit(api, chat_id, message_id, UNIVERSITIES_INTRO, universities_markup())
         return
 
     if data == "menu:back":
-        api.call("answerCallbackQuery", callback_query_id=cq_id)
-        if chat_id and message_id:
-            api.call(
-                "editMessageText",
-                chat_id=chat_id,
-                message_id=message_id,
-                text=WELCOME,
-                reply_markup=main_menu_markup(),
-            )
+        edit(api, chat_id, message_id, WELCOME, main_menu_markup())
         return
 
-    if data.startswith("menu:placeholder:"):
-        api.call(
-            "answerCallbackQuery",
-            callback_query_id=cq_id,
-            text=PLACEHOLDER_ALERT,
-            show_alert=True,
-        )
+    if data.startswith("menu:section:"):
+        key = data.removeprefix("menu:section:")
+        text = SECTIONS.get(key)
+        if text:
+            edit(api, chat_id, message_id, text, back_only_markup())
         return
 
     if data.startswith("uni:"):
-        api.call(
-            "answerCallbackQuery",
-            callback_query_id=cq_id,
-            text=UNI_ALERT,
-            show_alert=True,
-        )
+        key = data.removeprefix("uni:")
+        text = UNIVERSITY_PAGES.get(key)
+        if text:
+            edit(api, chat_id, message_id, text, back_to_unis_markup())
         return
-
-    api.call("answerCallbackQuery", callback_query_id=cq_id)
 
 
 def handle_message(api: Telegram, message: dict) -> None:
@@ -179,6 +177,7 @@ def handle_message(api: Telegram, message: dict) -> None:
             chat_id=chat_id,
             text=WELCOME,
             reply_markup=main_menu_markup(),
+            disable_web_page_preview=True,
         )
 
 

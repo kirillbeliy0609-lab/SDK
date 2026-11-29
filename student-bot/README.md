@@ -15,8 +15,17 @@
 
 ## Что умеет
 
-После `/start` — **7** пунктов. Кликабелен только **universities database**  
-(Oxford / Polytechnic de Milano / Erasmus). Остальное — макет.
+После `/start` — **7** рабочих разделов:
+
+1. **universities database** — карточки Oxford / Milano / Erasmus  
+2. **accommodation** — жильё, депозит, red flags  
+3. **list of documents** — чеклист документов  
+4. **support** — куда писать за помощью  
+5. **communication** — SIM, чаты, связь  
+6. **local mobility** — транспорт в городе  
+7. **Student Life** — клубы, адаптация, wellbeing  
+
+Тексты лежат в `content.py` — правь там.
 
 ## Если `python` не находится
 

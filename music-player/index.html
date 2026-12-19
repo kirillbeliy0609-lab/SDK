@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Волна" />
+  <meta name="theme-color" content="#0f1115" />
+  <title>Волна — своя музыка</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="logo">◉</span>
+        <div>
+          <strong>Волна</strong>
+          <small>школьный плеер</small>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-view="home">Главная</button>
+        <button class="nav-btn" data-view="search">Поиск</button>
+        <button class="nav-btn" data-view="library">Моя медиатека</button>
+        <button class="nav-btn" data-view="spotify">Spotify</button>
+      </nav>
+
+      <div class="side-block">
+        <div class="side-head">
+          <span>Плейлисты</span>
+          <button id="createPlaylistBtn" class="icon-btn" title="Создать плейлист">+</button>
+        </div>
+        <div id="sidebarPlaylists" class="side-list"></div>
+      </div>
+
+      <label class="upload-card">
+        <input id="fileInput" type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.mp4,.mov" multiple hidden />
+        <strong>Добавить свои треки</strong>
+        <span>Аудио из Файлов или своё видео из галереи</span>
+      </label>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow" id="pageEyebrow">Добро пожаловать</p>
+          <h1 id="pageTitle">Главная</h1>
+        </div>
+        <div class="top-actions">
+          <button id="createPlaylistTopBtn" class="ghost">Новый плейлист</button>
+          <input id="searchInput" class="search" type="search" placeholder="Трек, артист или плейлист" />
+        </div>
+      </header>
+
+      <section id="view" class="view"></section>
+      <p id="iosHint" class="ios-hint" hidden>На iPhone откройте эту страницу в Safari, нажмите «Поделиться» и выберите «На экран „Домой“». Потом «Волна» откроется как приложение.</p>
+    </main>
+
+    <footer class="player">
+      <div class="now">
+        <div id="playerCover" class="cover small"></div>
+        <div>
+          <strong id="playerTitle">Ничего не играет</strong>
+          <span id="playerArtist">Выберите трек</span>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="buttons">
+          <button id="prevBtn" class="icon-btn">⏮</button>
+          <button id="playBtn" class="play-btn">▶</button>
+          <button id="nextBtn" class="icon-btn">⏭</button>
+        </div>
+        <div class="timeline">
+          <span id="timeNow">0:00</span>
+          <input id="seek" type="range" min="0" max="1000" value="0" />
+          <span id="timeEnd">0:00</span>
+        </div>
+      </div>
+      <div class="volume">
+        <span>Громкость</span>
+        <input id="volume" type="range" min="0" max="1" step="0.01" value="0.85" />
+      </div>
+    </footer>
+  </div>
+
+  <dialog id="playlistDialog">
+    <form id="playlistForm" method="dialog">
+      <h2 id="playlistDialogTitle">Новый плейлист</h2>
+      <input id="playlistName" type="text" maxlength="40" placeholder="Название" required />
+      <div class="dialog-actions">
+        <button value="cancel" class="ghost">Отмена</button>
+        <button value="ok" class="primary">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="addDialog">
+    <form method="dialog">
+      <h2>Добавить в плейлист</h2>
+      <p id="addTrackName"></p>
+      <div id="addPlaylistChoices" class="choice-list"></div>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" id="addCreatePlaylistBtn">Создать плейлист</button>
+        <button value="cancel" class="ghost">Закрыть</button>
+      </div>
+    </form>
+  </dialog>
+
+  <audio id="audio" preload="metadata" playsinline webkit-playsinline></audio>
+  <script src="spotify.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -63,6 +63,10 @@ const state = {
   userTracks: [],
   selectedTrackId: null,
   editingPlaylistId: null,
+  spotifyPlaylistId: "",
+  spotifyPlaylistTracks: [],
+  spotifySearchTracks: [],
+  spotifyBusy: false,
 };
 
 const els = {
@@ -129,7 +133,7 @@ function catalogTracks() {
 }
 
 function allTracks() {
-  return [...catalogTracks(), ...state.userTracks];
+  return [...catalogTracks(), ...state.userTracks, ...spotify.savedTracks, ...state.spotifyPlaylistTracks, ...state.spotifySearchTracks];
 }
 
 function trackById(id) {
@@ -143,6 +147,11 @@ function playlistById(id) {
 function coverStyle(colors) {
   const [a, b] = colors || ["#345", "#178"];
   return `background: linear-gradient(135deg, ${a}, ${b})`;
+}
+
+function trackCoverStyle(track) {
+  if (track?.image) return `background-image:url('${track.image}');background-size:cover;background-position:center`;
+  return coverStyle(track?.color);
 }
 
 function saveLibrary() {
@@ -235,13 +244,13 @@ function trackRow(track, index, options = {}) {
   return `
     <div class="track-row ${playing ? "playing" : ""}" data-play="${track.id}" data-queue="${options.queueId || ""}">
       <span class="num">${index + 1}</span>
-      <div class="cover small" style="${coverStyle(track.color)}"></div>
+      <div class="cover small" style="${trackCoverStyle(track)}"></div>
       <div class="meta">
         <strong>${escapeHtml(track.title)}</strong>
-        <span>${escapeHtml(track.artist)}</span>
+        <span>${escapeHtml(track.artist)}${track.source === "spotify" ? " · Spotify" : ""}</span>
       </div>
       <button class="icon-btn" data-like="${track.id}" title="Нравится">${liked ? "♥" : "♡"}</button>
-      <button class="icon-btn" data-add="${track.id}" title="В плейлист">＋</button>
+      ${track.source === "spotify" ? "" : `<button class="icon-btn" data-add="${track.id}" title="В плейлист">＋</button>`}
       ${track.source === "user" ? `<button class="icon-btn danger" data-delete="${track.id}" title="Удалить">✕</button>` : ""}
     </div>
   `;
@@ -293,8 +302,11 @@ function renderSearch() {
     els.view.innerHTML = `<div class="empty">Введите название трека, артиста или плейлиста.</div>`;
     return;
   }
-  const tracks = allTracks().filter(
-    (track) => track.title.toLowerCase().includes(q) || track.artist.toLowerCase().includes(q)
+  const tracks = [...catalogTracks(), ...state.userTracks, ...state.spotifySearchTracks].filter(
+    (track) =>
+      track.source === "spotify" ||
+      track.title.toLowerCase().includes(q) ||
+      track.artist.toLowerCase().includes(q)
   );
   const artists = CATALOG.artists.filter((artist) => artist.name.toLowerCase().includes(q));
   const playlists = state.playlists.filter((playlist) => playlist.name.toLowerCase().includes(q));
@@ -399,17 +411,110 @@ function renderPlaylist(id) {
   `;
 }
 
+function renderSpotify() {
+  els.pageEyebrow.textContent = "Официальный вход в ваш аккаунт";
+  els.pageTitle.textContent = "Spotify";
+  if (!spotify.accessToken) {
+    els.view.innerHTML = `
+      <section class="panel spotify-note">
+        <h2>Слушать Spotify в этом приложении</h2>
+        <p class="muted">Приложение не скачивает музыку. Вы входите в свой аккаунт Spotify, и треки играют через официальный плеер Spotify.</p>
+        <ol>
+          <li>Откройте <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify Developer Dashboard</a> и создайте приложение.</li>
+          <li>В Redirect URIs добавьте <code>http://127.0.0.1:8000/callback.html</code>.</li>
+          <li>Скопируйте Client ID и вставьте его ниже.</li>
+          <li>Откройте программу именно по адресу <code>http://127.0.0.1:8000</code>, не через localhost.</li>
+        </ol>
+        <p class="muted">Для воспроизведения внутри браузера нужен Spotify Premium. Плейлисты можно смотреть и без него.</p>
+        <div class="spotify-form">
+          <input id="spotifyClientId" type="text" placeholder="Client ID" value="${escapeHtml(spotify.clientId)}" />
+          <button class="primary" id="spotifyLoginBtn">Войти в Spotify</button>
+        </div>
+        ${spotify.error ? `<p class="muted">${escapeHtml(spotify.error)}</p>` : ""}
+      </section>
+    `;
+    return;
+  }
+  els.view.innerHTML = `
+    <section class="hero">
+      <div>
+        <p class="muted">Вы вошли как ${escapeHtml(spotify.profile?.display_name || "слушатель Spotify")}</p>
+        <h2>Ваша библиотека Spotify</h2>
+        <p class="attr">Музыка предоставлена Spotify. <a href="https://open.spotify.com" target="_blank" rel="noreferrer">Открыть Spotify</a></p>
+        <div class="hero-actions">
+          <button class="ghost" id="spotifyLogoutBtn">Выйти</button>
+        </div>
+        ${spotify.profile?.product !== "premium" ? `<p class="muted">На бесплатном аккаунте можно смотреть библиотеку. Играть треки внутри приложения можно с Premium.</p>` : ""}
+        ${spotify.error ? `<p class="muted">${escapeHtml(spotify.error)}</p>` : ""}
+      </div>
+    </section>
+    <h2>Любимые треки</h2>
+    <div class="panel">${spotify.savedTracks.map((track, i) => trackRow(track, i, { queueId: "spotify-saved" })).join("") || `<div class="empty">В любимых пока пусто</div>`}</div>
+    <h2 style="margin-top:24px">Плейлисты Spotify</h2>
+    <div class="grid">
+      ${
+        spotify.playlists
+          .map(
+            (playlist) => `
+          <article class="card" data-open-spotify-playlist="${playlist.id}">
+            <div class="cover" style="${playlist.image ? `background-image:url('${playlist.image}');background-size:cover` : coverStyle(["#12352a", "#1db954"])}"></div>
+            <h3>${escapeHtml(playlist.name)}</h3>
+            <p>${playlist.tracksTotal} треков · ${escapeHtml(playlist.owner)}</p>
+          </article>`
+          )
+          .join("") || `<div class="empty">Плейлистов Spotify пока нет</div>`
+      }
+    </div>
+  `;
+}
+
+async function renderSpotifyPlaylist(id) {
+  const playlist = spotify.playlists.find((item) => item.id === id);
+  els.pageEyebrow.textContent = "Плейлист Spotify";
+  els.pageTitle.textContent = playlist?.name || "Spotify";
+  els.view.innerHTML = `<div class="empty">Загружаю треки…</div>`;
+  try {
+    if (state.spotifyPlaylistId !== id) {
+      state.spotifyPlaylistTracks = await loadSpotifyPlaylistTracks(id);
+      state.spotifyPlaylistId = id;
+    }
+    els.view.innerHTML = `
+      <section class="hero">
+        <div class="cover hero-cover" style="${playlist?.image ? `background-image:url('${playlist.image}');background-size:cover` : coverStyle(["#12352a", "#1db954"])}"></div>
+        <div>
+          <p class="muted">${state.spotifyPlaylistTracks.length} треков</p>
+          <h2>${escapeHtml(playlist?.name || "Плейлист")}</h2>
+          <p class="attr">Музыка предоставлена Spotify. ${playlist?.externalUrl ? `<a href="${escapeHtml(playlist.externalUrl)}" target="_blank" rel="noreferrer">Открыть в Spotify</a>` : ""}</p>
+          <div class="hero-actions">
+            <button class="primary" data-play-spotify-playlist="${id}">Слушать</button>
+          </div>
+        </div>
+      </section>
+      <div class="panel">${state.spotifyPlaylistTracks.map((track, i) => trackRow(track, i, { queueId: `spotify-playlist:${id}` })).join("") || `<div class="empty">В плейлисте нет доступных треков</div>`}</div>
+    `;
+  } catch (error) {
+    els.view.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+  }
+}
+
 function render() {
   renderSidebar();
   document.querySelectorAll(".nav-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.view === state.view || (state.view === "uploads" && btn.dataset.view === "library"));
+    btn.classList.toggle(
+      "active",
+      btn.dataset.view === state.view ||
+        (state.view === "uploads" && btn.dataset.view === "library") ||
+        (state.view.startsWith("spotify") && btn.dataset.view === "spotify")
+    );
   });
   if (state.view === "home") renderHome();
   else if (state.view === "search") renderSearch();
   else if (state.view === "library") renderLibrary();
-  else if (state.view === "uploads") renderUploads();
+  else   if (state.view === "uploads") renderUploads();
+  else if (state.view === "spotify") renderSpotify();
   else if (state.view.startsWith("artist:")) renderArtist(state.view.slice(7));
   else if (state.view.startsWith("playlist:")) renderPlaylist(state.view.slice(9));
+  else if (state.view.startsWith("spotify-playlist:")) renderSpotifyPlaylist(state.view.slice(17));
 }
 
 function queueFrom(queueId) {
@@ -420,6 +525,9 @@ function queueFrom(queueId) {
     );
   }
   if (queueId === "uploads") return state.userTracks;
+  if (queueId === "spotify-saved") return spotify.savedTracks;
+  if (queueId === "spotify-search") return state.spotifySearchTracks;
+  if (queueId?.startsWith("spotify-playlist:")) return state.spotifyPlaylistTracks;
   if (queueId === "liked") return state.liked.map(trackById).filter(Boolean);
   const artist = artistById(queueId);
   if (artist) return artist.tracks.map((track) => trackById(track.id));
@@ -430,6 +538,28 @@ function queueFrom(queueId) {
 
 async function playTrack(track, queue = null) {
   if (!track) return;
+  if (queue) {
+    state.queue = queue;
+    state.queueIndex = Math.max(0, queue.findIndex((item) => item.id === track.id));
+  }
+  state.current = track;
+  els.playerTitle.textContent = track.title;
+  els.playerArtist.textContent = track.artist;
+  els.playerCover.setAttribute("style", trackCoverStyle(track));
+
+  if (track.source === "spotify") {
+    els.audio.pause();
+    try {
+      await playSpotifyQueue(state.queue.filter((item) => item.source === "spotify"), track);
+      els.playBtn.textContent = "❚❚";
+    } catch (error) {
+      alert(error.message);
+    }
+    render();
+    return;
+  }
+
+  if (spotify.player) await spotify.player.pause();
   if (track.source === "user" && !track.blobUrl) {
     const blob = await getFile(track.id);
     if (!blob) return;
@@ -437,17 +567,9 @@ async function playTrack(track, queue = null) {
   }
   const url = trackUrl(track);
   if (!url) return;
-  state.current = track;
-  if (queue) {
-    state.queue = queue;
-    state.queueIndex = Math.max(0, queue.findIndex((item) => item.id === track.id));
-  }
   els.audio.src = url;
   await els.audio.play();
   els.playBtn.textContent = "❚❚";
-  els.playerTitle.textContent = track.title;
-  els.playerArtist.textContent = track.artist;
-  els.playerCover.setAttribute("style", coverStyle(track.color));
   render();
 }
 
@@ -567,10 +689,20 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
 document.getElementById("createPlaylistBtn").addEventListener("click", () => openPlaylistDialog());
 document.getElementById("createPlaylistTopBtn").addEventListener("click", () => openPlaylistDialog());
 
-els.searchInput.addEventListener("input", () => {
+els.searchInput.addEventListener("input", async () => {
   state.query = els.searchInput.value;
   state.view = "search";
   render();
+  if (spotify.accessToken && state.query.trim()) {
+    try {
+      state.spotifySearchTracks = await searchSpotify(state.query.trim());
+      if (state.view === "search") render();
+    } catch {
+      state.spotifySearchTracks = [];
+    }
+  } else {
+    state.spotifySearchTracks = [];
+  }
 });
 
 els.fileInput.addEventListener("change", () => {
@@ -594,6 +726,32 @@ els.view.addEventListener("click", async (event) => {
   if (target.dataset.openPlaylist) {
     state.view = `playlist:${target.dataset.openPlaylist}`;
     render();
+    return;
+  }
+  if (target.id === "spotifyLoginBtn") {
+    const clientId = document.getElementById("spotifyClientId")?.value || "";
+    try {
+      await startSpotifyLogin(clientId);
+    } catch (error) {
+      spotify.error = error.message;
+      render();
+    }
+    return;
+  }
+  if (target.id === "spotifyLogoutBtn") {
+    clearSpotifySession();
+    state.view = "spotify";
+    render();
+    return;
+  }
+  if (target.dataset.openSpotifyPlaylist) {
+    state.view = `spotify-playlist:${target.dataset.openSpotifyPlaylist}`;
+    render();
+    return;
+  }
+  if (target.dataset.playSpotifyPlaylist) {
+    const queue = state.spotifyPlaylistTracks;
+    if (queue[0]) playTrack(queue[0], queue);
     return;
   }
   if (target.dataset.view) {
@@ -696,10 +854,14 @@ els.addPlaylistChoices.addEventListener("click", (event) => {
   render();
 });
 
-els.playBtn.addEventListener("click", () => {
+els.playBtn.addEventListener("click", async () => {
   if (!state.current) {
     const first = catalogTracks()[0];
     playTrack(first, catalogTracks());
+    return;
+  }
+  if (state.current.source === "spotify" && spotify.player) {
+    await spotify.player.togglePlay();
     return;
   }
   if (els.audio.paused) {
@@ -710,26 +872,72 @@ els.playBtn.addEventListener("click", () => {
     els.playBtn.textContent = "▶";
   }
 });
-els.prevBtn.addEventListener("click", () => playNext(-1));
-els.nextBtn.addEventListener("click", () => playNext(1));
+els.prevBtn.addEventListener("click", () => {
+  if (state.current?.source === "spotify" && spotify.player) spotify.player.previousTrack();
+  else playNext(-1);
+});
+els.nextBtn.addEventListener("click", () => {
+  if (state.current?.source === "spotify" && spotify.player) spotify.player.nextTrack();
+  else playNext(1);
+});
 els.volume.addEventListener("input", () => {
   els.audio.volume = Number(els.volume.value);
+  if (spotify.player) spotify.player.setVolume(Number(els.volume.value));
 });
 els.seek.addEventListener("input", () => {
+  if (state.current?.source === "spotify" && spotify.player && state.current.durationMs) {
+    spotify.player.seek((Number(els.seek.value) / 1000) * state.current.durationMs);
+    return;
+  }
   if (!els.audio.duration) return;
   els.audio.currentTime = (Number(els.seek.value) / 1000) * els.audio.duration;
 });
 els.audio.addEventListener("timeupdate", () => {
+  if (state.current?.source === "spotify") return;
   els.timeNow.textContent = formatTime(els.audio.currentTime);
   els.timeEnd.textContent = formatTime(els.audio.duration);
   if (els.audio.duration) els.seek.value = String((els.audio.currentTime / els.audio.duration) * 1000);
 });
 els.audio.addEventListener("ended", () => playNext(1));
 
+function onSpotifyPlayerState(event) {
+  if (event.type === "error") {
+    render();
+    return;
+  }
+  if (event.type !== "playback" || !event.playback) return;
+  const playback = event.playback;
+  const current = playback.track_window?.current_track;
+  if (!current) return;
+  const mapped = {
+    id: `sp-${current.id}`,
+    title: current.name,
+    artist: (current.artists || []).map((artist) => artist.name).join(", "),
+    image: safeSpotifyImage(current.album?.images?.[0]?.url || ""),
+    durationMs: playback.duration,
+    source: "spotify",
+    color: ["#12352a", "#1db954"],
+  };
+  state.current = { ...state.current, ...mapped };
+  els.playerTitle.textContent = mapped.title;
+  els.playerArtist.textContent = mapped.artist;
+  els.playerCover.setAttribute("style", trackCoverStyle(mapped));
+  els.playBtn.textContent = playback.paused ? "▶" : "❚❚";
+  els.timeNow.textContent = formatTime(playback.position / 1000);
+  els.timeEnd.textContent = formatTime(playback.duration / 1000);
+  if (playback.duration) els.seek.value = String((playback.position / playback.duration) * 1000);
+}
+
 async function init() {
   loadLibrary();
   await hydrateUserTracks();
   els.audio.volume = Number(els.volume.value);
+  try {
+    await restoreSpotifySession(onSpotifyPlayerState);
+    if (spotify.accessToken) state.view = "spotify";
+  } catch (error) {
+    spotify.error = error.message;
+  }
   render();
 }
 

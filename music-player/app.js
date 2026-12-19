@@ -67,6 +67,7 @@ const state = {
   spotifyPlaylistTracks: [],
   spotifySearchTracks: [],
   spotifyBusy: false,
+  spotifyTrackCache: {},
 };
 
 const els = {
@@ -132,8 +133,21 @@ function catalogTracks() {
   );
 }
 
+function rememberSpotifyTracks(tracks) {
+  for (const track of tracks || []) {
+    if (track?.source === "spotify") state.spotifyTrackCache[track.id] = track;
+  }
+}
+
 function allTracks() {
-  return [...catalogTracks(), ...state.userTracks, ...spotify.savedTracks, ...state.spotifyPlaylistTracks, ...state.spotifySearchTracks];
+  return [
+    ...catalogTracks(),
+    ...state.userTracks,
+    ...spotify.savedTracks,
+    ...state.spotifyPlaylistTracks,
+    ...state.spotifySearchTracks,
+    ...Object.values(state.spotifyTrackCache),
+  ];
 }
 
 function trackById(id) {
@@ -160,6 +174,7 @@ function saveLibrary() {
     savedArtists: state.savedArtists,
     playlists: state.playlists,
     userTracks: state.userTracks.map(({ blobUrl, ...track }) => track),
+    spotifyTrackCache: state.spotifyTrackCache,
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
 }
@@ -171,6 +186,7 @@ function loadLibrary() {
     state.savedArtists = raw.savedArtists || [];
     state.playlists = raw.playlists || [];
     state.userTracks = raw.userTracks || [];
+    state.spotifyTrackCache = raw.spotifyTrackCache || {};
   } catch {
     state.liked = [];
     state.savedArtists = [];
@@ -250,7 +266,7 @@ function trackRow(track, index, options = {}) {
         <span>${escapeHtml(track.artist)}${track.source === "spotify" ? " · Spotify" : ""}</span>
       </div>
       <button class="icon-btn" data-like="${track.id}" title="Нравится">${liked ? "♥" : "♡"}</button>
-      ${track.source === "spotify" ? "" : `<button class="icon-btn" data-add="${track.id}" title="В плейлист">＋</button>`}
+      <button class="icon-btn" data-add="${track.id}" title="В плейлист">＋</button>
       ${track.source === "user" ? `<button class="icon-btn danger" data-delete="${track.id}" title="Удалить">✕</button>` : ""}
     </div>
   `;
@@ -291,6 +307,18 @@ function renderHome() {
       <div class="hero-actions">
         <button class="primary" data-view="spotify">${spotify.accessToken ? "Открыть библиотеку Spotify" : "Синхронизировать Spotify"}</button>
       </div>
+    </section>
+    <section class="panel spotify-note">
+      <h2>Как добавить треки</h2>
+      <ol>
+        <li>Нажмите «Добавить свои треки» и выберите аудио или своё видео с телефона.</li>
+        <li>Создайте плейлист кнопкой «Новый плейлист».</li>
+        <li>У трека нажмите ＋ и выберите этот плейлист. Так можно добавить и учебный трек, и трек из Spotify.</li>
+      </ol>
+    </section>
+    <section class="panel spotify-note">
+      <h2>Приложение на iPhone</h2>
+      <p class="muted">Откройте ссылку в Safari, нажмите «Поделиться» и выберите «На экран „Домой“». Иконка «Волна» появится рядом с другими приложениями.</p>
     </section>
     <h2>Артисты</h2>
     <div class="grid">${CATALOG.artists.map(artistCard).join("")}</div>
@@ -452,7 +480,7 @@ function renderSpotify() {
         </ol>
         <p class="muted">Плейлисты можно смотреть на обычном аккаунте. Чтобы треки играли внутри приложения, нужен Spotify Premium.</p>
         <div class="spotify-form">
-          <input id="spotifyClientId" type="text" placeholder="Client ID" value="${escapeHtml(spotify.clientId)}" />
+          <input id="spotifyClientId" type="text" placeholder="Client ID" value="${escapeHtml(spotify.clientId || "b943574d83d74cd39fb861209f4b63ae")}" />
           <button class="primary" id="spotifyLoginBtn">Войти в Spotify</button>
         </div>
         ${spotify.error ? `<p class="muted">${escapeHtml(spotify.error)}</p>` : ""}
@@ -501,6 +529,7 @@ async function renderSpotifyPlaylist(id) {
   try {
     if (state.spotifyPlaylistId !== id) {
       state.spotifyPlaylistTracks = await loadSpotifyPlaylistTracks(id);
+      rememberSpotifyTracks(state.spotifyPlaylistTracks);
       state.spotifyPlaylistId = id;
     }
     els.view.innerHTML = `
@@ -518,7 +547,10 @@ async function renderSpotifyPlaylist(id) {
       <div class="panel">${state.spotifyPlaylistTracks.map((track, i) => trackRow(track, i, { queueId: `spotify-playlist:${id}` })).join("") || `<div class="empty">В плейлисте нет доступных треков</div>`}</div>
     `;
   } catch (error) {
-    els.view.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
+    els.view.innerHTML = `
+      <div class="empty">${escapeHtml(error.message)}</div>
+      ${playlist?.externalUrl ? `<p class="attr"><a href="${escapeHtml(playlist.externalUrl)}" target="_blank" rel="noreferrer">Открыть плейлист в Spotify</a></p>` : ""}
+    `;
   }
 }
 
@@ -535,7 +567,7 @@ function render() {
   if (state.view === "home") renderHome();
   else if (state.view === "search") renderSearch();
   else if (state.view === "library") renderLibrary();
-  else   if (state.view === "uploads") renderUploads();
+  else if (state.view === "uploads") renderUploads();
   else if (state.view === "spotify") renderSpotify();
   else if (state.view.startsWith("artist:")) renderArtist(state.view.slice(7));
   else if (state.view.startsWith("playlist:")) renderPlaylist(state.view.slice(9));
@@ -574,6 +606,13 @@ async function playTrack(track, queue = null) {
 
   if (track.source === "spotify") {
     els.audio.pause();
+    rememberSpotifyTracks([track, ...(state.queue || [])]);
+    if (spotify.profile?.product !== "premium") {
+      if (track.externalUrl) window.open(track.externalUrl, "_blank", "noopener");
+      else alert("На бесплатном аккаунте трек открывается в Spotify. Для прослушивания внутри приложения нужен Premium.");
+      render();
+      return;
+    }
     try {
       await playSpotifyQueue(state.queue.filter((item) => item.source === "spotify"), track);
       els.playBtn.textContent = "❚❚";
@@ -622,6 +661,11 @@ function openAddDialog(trackId) {
       .join("") || `<div class="empty">Сначала создайте плейлист.</div>`;
   els.addDialog.showModal();
 }
+
+document.getElementById("addCreatePlaylistBtn").addEventListener("click", () => {
+  els.addDialog.close();
+  openPlaylistDialog();
+});
 
 function isAllowedMedia(file) {
   return (
@@ -721,6 +765,7 @@ els.searchInput.addEventListener("input", async () => {
   if (spotify.accessToken && state.query.trim()) {
     try {
       state.spotifySearchTracks = await searchSpotify(state.query.trim());
+      rememberSpotifyTracks(state.spotifySearchTracks);
       if (state.view === "search") render();
     } catch {
       state.spotifySearchTracks = [];
@@ -872,6 +917,8 @@ els.addPlaylistChoices.addEventListener("click", (event) => {
   if (!btn || !state.selectedTrackId) return;
   const playlist = playlistById(btn.dataset.put);
   if (playlist && !playlist.trackIds.includes(state.selectedTrackId)) {
+    const track = trackById(state.selectedTrackId);
+    if (track?.source === "spotify") rememberSpotifyTracks([track]);
     playlist.trackIds.push(state.selectedTrackId);
     saveLibrary();
   }
@@ -966,6 +1013,7 @@ async function init() {
   }
   try {
     await restoreSpotifySession(onSpotifyPlayerState);
+    rememberSpotifyTracks(spotify.savedTracks);
     if (spotify.accessToken) state.view = "spotify";
   } catch (error) {
     spotify.error = error.message;

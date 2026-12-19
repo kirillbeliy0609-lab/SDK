@@ -187,8 +187,8 @@ async function spotifyApi(path, options = {}) {
 }
 
 function mapSpotifyTrack(item) {
-  const track = item.track || item;
-  if (!track || track.is_local) return null;
+  const track = item?.item || item?.track || item;
+  if (!track || track.is_local || track.type === "episode" || !track.id) return null;
   return {
     id: `sp-${track.id}`,
     spotifyId: track.id,
@@ -205,22 +205,43 @@ function mapSpotifyTrack(item) {
 
 async function loadSpotifyLibrary() {
   spotify.profile = await spotifyApi("/me");
-  const playlists = await spotifyApi("/me/playlists?limit=50");
-  spotify.playlists = (playlists.items || []).map((playlist) => ({
+  const playlists = { items: await loadSpotifyPages("/me/playlists?limit=50") };
+  spotify.playlists = (playlists.items || []).filter(Boolean).map((playlist) => ({
     id: playlist.id,
     name: playlist.name,
     image: safeSpotifyImage(playlist.images?.[0]?.url || ""),
-    tracksTotal: playlist.tracks?.total || 0,
+    tracksTotal: playlist.items?.total ?? playlist.tracks?.total ?? 0,
     externalUrl: playlist.external_urls?.spotify || "",
     owner: playlist.owner?.display_name || "Spotify",
   }));
-  const saved = await spotifyApi("/me/tracks?limit=50");
-  spotify.savedTracks = (saved.items || []).map(mapSpotifyTrack).filter(Boolean);
+  const saved = await loadSpotifyPages("/me/tracks?limit=50");
+  spotify.savedTracks = saved.map(mapSpotifyTrack).filter(Boolean);
+}
+
+async function loadSpotifyPages(firstPath) {
+  const items = [];
+  let path = firstPath;
+  while (path) {
+    const data = await spotifyApi(path);
+    items.push(...(data.items || []));
+    path = data.next ? data.next.replace("https://api.spotify.com/v1", "") : "";
+  }
+  return items;
 }
 
 async function loadSpotifyPlaylistTracks(playlistId) {
-  const data = await spotifyApi(`/playlists/${playlistId}/tracks?limit=50`);
-  return (data.items || []).map(mapSpotifyTrack).filter(Boolean);
+  try {
+    const items = await loadSpotifyPages(`/playlists/${encodeURIComponent(playlistId)}/items?limit=50`);
+    return items.map(mapSpotifyTrack).filter(Boolean);
+  } catch (error) {
+    if (/forbidden/i.test(error.message)) {
+      throw new Error("Spotify открывает треки только в плейлистах, которые принадлежат вам или где вы соавтор. Этот плейлист можно открыть в Spotify.");
+    }
+    if (/not found/i.test(error.message)) {
+      throw new Error("Этот плейлист Spotify сейчас недоступен в приложении. Откройте его в Spotify.");
+    }
+    throw error;
+  }
 }
 
 async function searchSpotify(query) {

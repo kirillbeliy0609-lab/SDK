@@ -175,10 +175,11 @@ dialog input[type="text"] {
   .nav-btn { text-align: center; padding: 8px; }
   .side-block { display: none; }
   .upload-card { margin-top: 0; padding: 10px 12px; }
-  .upload-card span { display: none; }
+  .upload-card span { display: block; }
   .topbar { flex-direction: column; align-items: stretch; margin-bottom: 14px; }
   .top-actions { width: 100%; }
-  .search { width: 100%; }
+  .top-actions .ghost { white-space: nowrap; flex: 0 0 auto; }
+  .search { width: 100%; min-width: 0; }
   .main { padding: 16px; }
   .player {
     grid-column: 1;

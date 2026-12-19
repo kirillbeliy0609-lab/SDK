@@ -42,7 +42,7 @@
       <label class="upload-card">
         <input id="fileInput" type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.mp4,.mov" multiple hidden />
         <strong>Добавить свои треки</strong>
-        <span>С iPhone: Файлы или видео из галереи</span>
+        <span>Аудио из Файлов или своё видео из галереи</span>
       </label>
     </aside>
 
@@ -59,7 +59,7 @@
       </header>
 
       <section id="view" class="view"></section>
-      <p id="iosHint" class="ios-hint" hidden>На iPhone: Safari → Поделиться → На экран «Домой». Потом можно добавлять свои треки из Файлов или галереи.</p>
+      <p id="iosHint" class="ios-hint" hidden>На iPhone откройте эту страницу в Safari, нажмите «Поделиться» и выберите «На экран „Домой“». Потом «Волна» откроется как приложение.</p>
     </main>
 
     <footer class="player">
@@ -106,6 +106,7 @@
       <p id="addTrackName"></p>
       <div id="addPlaylistChoices" class="choice-list"></div>
       <div class="dialog-actions">
+        <button type="button" class="ghost" id="addCreatePlaylistBtn">Создать плейлист</button>
         <button value="cancel" class="ghost">Закрыть</button>
       </div>
     </form>

@@ -245,7 +245,7 @@ async function loadSpotifyPlaylistTracks(playlistId) {
 }
 
 async function searchSpotify(query) {
-  const data = await spotifyApi(`/search?type=track&limit=20&q=${encodeURIComponent(query)}`);
+  const data = await spotifyApi(`/search?type=track&limit=10&q=${encodeURIComponent(query)}`);
   return (data.tracks?.items || []).map(mapSpotifyTrack).filter(Boolean);
 }
 
@@ -267,10 +267,6 @@ function loadSpotifySdk() {
 }
 
 async function connectSpotifyPlayer(onState) {
-  if (spotify.profile?.product !== "premium") {
-    spotify.error = "Для прослушивания внутри приложения нужен Spotify Premium.";
-    return;
-  }
   await loadSpotifySdk();
   if (spotify.player) return;
   const player = new Spotify.Player({
@@ -305,14 +301,24 @@ async function connectSpotifyPlayer(onState) {
   spotify.player = player;
 }
 
-async function playSpotifyQueue(tracks, startTrack) {
-  if (!spotify.ready || !spotify.deviceId) {
-    throw new Error(spotify.error || "Плеер Spotify ещё не готов");
+async function waitForSpotifyPlayer(timeoutMs = 8000) {
+  const started = Date.now();
+  while (!spotify.ready && Date.now() - started < timeoutMs) {
+    if (spotify.error) throw new Error(spotify.error);
+    await new Promise((resolve) => setTimeout(resolve, 150));
   }
+  if (!spotify.ready || !spotify.deviceId) {
+    throw new Error(spotify.error || "Плеер Spotify ещё не готов. Обновите страницу и нажмите трек ещё раз.");
+  }
+}
+
+async function playSpotifyQueue(tracks, startTrack) {
+  if (spotify.player?.activateElement) await spotify.player.activateElement();
+  await waitForSpotifyPlayer();
   await spotifyApi(`/me/player/play?device_id=${encodeURIComponent(spotify.deviceId)}`, {
     method: "PUT",
     body: JSON.stringify({
-      uris: tracks.map((track) => track.uri),
+      uris: tracks.map((track) => track.uri).filter(Boolean),
       offset: { uri: startTrack.uri },
     }),
   });

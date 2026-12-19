@@ -1,4 +1,4 @@
-const CACHE = "volna-shell-v4";
+const CACHE = "volna-shell-v5";
 const SHELL = [
   "./",
   "./index.html",

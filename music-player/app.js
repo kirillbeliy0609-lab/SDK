@@ -478,7 +478,7 @@ function renderSpotify() {
           <li>Скопируйте Client ID и вставьте его в поле ниже.</li>
           <li>Нажмите «Войти в Spotify» и разрешите доступ.</li>
         </ol>
-        <p class="muted">Плейлисты можно смотреть на обычном аккаунте. Чтобы треки играли внутри приложения, нужен Spotify Premium.</p>
+        <p class="muted">После входа треки Spotify играют внутри приложения, если аккаунт может их воспроизводить.</p>
         <div class="spotify-form">
           <input id="spotifyClientId" type="text" placeholder="Client ID" value="${escapeHtml(spotify.clientId || "b943574d83d74cd39fb861209f4b63ae")}" />
           <button class="primary" id="spotifyLoginBtn">Войти в Spotify</button>
@@ -497,7 +497,6 @@ function renderSpotify() {
         <div class="hero-actions">
           <button class="ghost" id="spotifyLogoutBtn">Выйти</button>
         </div>
-        ${spotify.profile?.product !== "premium" ? `<p class="muted">На бесплатном аккаунте можно смотреть библиотеку. Играть треки внутри приложения можно с Premium.</p>` : ""}
         ${spotify.error ? `<p class="muted">${escapeHtml(spotify.error)}</p>` : ""}
       </div>
     </section>
@@ -607,13 +606,8 @@ async function playTrack(track, queue = null) {
   if (track.source === "spotify") {
     els.audio.pause();
     rememberSpotifyTracks([track, ...(state.queue || [])]);
-    if (spotify.profile?.product !== "premium") {
-      if (track.externalUrl) window.open(track.externalUrl, "_blank", "noopener");
-      else alert("На бесплатном аккаунте трек открывается в Spotify. Для прослушивания внутри приложения нужен Premium.");
-      render();
-      return;
-    }
     try {
+      if (!spotify.player) await connectSpotifyPlayer(onSpotifyPlayerState);
       await playSpotifyQueue(state.queue.filter((item) => item.source === "spotify"), track);
       els.playBtn.textContent = "❚❚";
     } catch (error) {
@@ -932,8 +926,13 @@ els.playBtn.addEventListener("click", async () => {
     playTrack(first, catalogTracks());
     return;
   }
-  if (state.current.source === "spotify" && spotify.player) {
-    await spotify.player.togglePlay();
+  if (state.current.source === "spotify") {
+    if (spotify.player && spotify.ready) {
+      if (spotify.player.activateElement) await spotify.player.activateElement();
+      await spotify.player.togglePlay();
+      return;
+    }
+    await playTrack(state.current, state.queue);
     return;
   }
   if (els.audio.paused) {

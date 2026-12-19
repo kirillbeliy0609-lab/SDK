@@ -932,6 +932,13 @@ async function init() {
   loadLibrary();
   await hydrateUserTracks();
   els.audio.volume = Number(els.volume.value);
+  const iosHint = document.getElementById("iosHint");
+  const isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const standalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+  if (iosHint && isIos && !standalone) iosHint.hidden = false;
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
   try {
     await restoreSpotifySession(onSpotifyPlayerState);
     if (spotify.accessToken) state.view = "spotify";

@@ -152,6 +152,7 @@ dialog input[type="text"] {
 .dialog-actions { justify-content: end; gap: 8px; }
 .choice-list { display: grid; gap: 8px; margin: 12px 0; }
 .empty { padding: 28px; color: var(--muted); grid-column: 1 / -1; }
+.ios-hint { display: none; margin: 16px 0 0; color: var(--muted); font-size: 13px; }
 
 @media (max-width: 860px) {
   .app {
@@ -167,7 +168,10 @@ dialog input[type="text"] {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
-  .nav { grid-template-columns: repeat(3, 1fr); }
+  .nav { grid-template-columns: repeat(4, 1fr); }
+  .app { padding-top: env(safe-area-inset-top); }
+  .player { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .ios-hint { display: block; }
   .nav-btn { text-align: center; padding: 8px; }
   .side-block { display: none; }
   .upload-card { margin-top: 0; padding: 10px 12px; }

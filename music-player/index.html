@@ -2,9 +2,15 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Волна" />
+  <meta name="theme-color" content="#0f1115" />
   <title>Волна — своя музыка</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -34,9 +40,9 @@
       </div>
 
       <label class="upload-card">
-        <input id="fileInput" type="file" accept="audio/*,video/*" multiple hidden />
+        <input id="fileInput" type="file" accept="audio/*,video/*,.mp3,.m4a,.wav,.aac,.mp4,.mov" multiple hidden />
         <strong>Добавить свои треки</strong>
-        <span>Аудио или своё видео с телефона: из ролика возьмём звук</span>
+        <span>С iPhone: Файлы или видео из галереи</span>
       </label>
     </aside>
 
@@ -53,6 +59,7 @@
       </header>
 
       <section id="view" class="view"></section>
+      <p id="iosHint" class="ios-hint" hidden>На iPhone: Safari → Поделиться → На экран «Домой». Потом можно добавлять свои треки из Файлов или галереи.</p>
     </main>
 
     <footer class="player">
@@ -104,7 +111,7 @@
     </form>
   </dialog>
 
-  <audio id="audio" preload="metadata"></audio>
+  <audio id="audio" preload="metadata" playsinline webkit-playsinline></audio>
   <script src="spotify.js"></script>
   <script src="app.js"></script>
 </body>

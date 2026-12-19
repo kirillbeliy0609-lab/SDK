@@ -31,12 +31,14 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Свои треки хранятся в браузере (IndexedDB + localStorage). После перезагрузки страницы они остаются на этом компьютере.
 
-## Как подключить Spotify
+## Как синхронизировать библиотеку Spotify
 
-1. Создайте приложение на [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
-2. В Redirect URIs укажите `http://127.0.0.1:8000/callback.html`.
-3. Запустите плеер и откройте `http://127.0.0.1:8000`.
-4. Во вкладке Spotify вставьте Client ID и войдите в свой аккаунт.
+1. Откройте приложение и нажмите «Синхронизировать Spotify».
+2. Создайте приложение на [Spotify Developer Dashboard](https://developer.spotify.com/dashboard).
+3. В Redirect URIs вставьте ссылку, которую показывает само приложение.
+4. Вставьте Client ID и войдите в свой Spotify.
+
+После входа появятся ваши плейлисты и любимые треки. Музыка не скачивается.
 
 Приложение не скачивает треки Spotify. Музыка играет через официальный вход. Для звука внутри браузера нужен Spotify Premium.
 

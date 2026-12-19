@@ -281,9 +281,16 @@ function renderHome() {
   els.pageEyebrow.textContent = "Своя музыка и учебные артисты";
   els.pageTitle.textContent = "Главная";
   els.view.innerHTML = `
-    <section class="panel" style="padding:18px;margin-bottom:18px">
-      <h2>Как пользоваться</h2>
-      <p class="muted">Слушайте учебные треки, сохраняйте плейлисты артистов целиком и загружайте свои аудио или видеозаписи. Из своего ролика программа возьмёт звук.</p>
+    <section class="panel spotify-note">
+      <h2>Синхронизация со Spotify</h2>
+      <p class="muted">${
+        spotify.accessToken
+          ? `Библиотека Spotify уже подключена: ${spotify.playlists.length} плейлистов и ${spotify.savedTracks.length} любимых треков.`
+          : "Войдите в свой Spotify, и приложение подтянет ваши плейлисты и любимые треки. Это не скачивание музыки, а вход в ваш аккаунт."
+      }</p>
+      <div class="hero-actions">
+        <button class="primary" data-view="spotify">${spotify.accessToken ? "Открыть библиотеку Spotify" : "Синхронизировать Spotify"}</button>
+      </div>
     </section>
     <h2>Артисты</h2>
     <div class="grid">${CATALOG.artists.map(artistCard).join("")}</div>
@@ -328,7 +335,25 @@ function renderLibrary() {
     <div class="chips">
       <button class="chip" data-open-playlist="liked">Любимые · ${likedTracks.length}</button>
       <button class="chip" data-view="uploads">Мои треки · ${state.userTracks.length}</button>
+      <button class="chip" data-view="spotify">${spotify.accessToken ? `Spotify · ${spotify.playlists.length}` : "Синхронизировать Spotify"}</button>
     </div>
+    ${
+      spotify.accessToken
+        ? `<h2 style="margin-top:20px">Плейлисты Spotify</h2>
+           <div class="grid">${
+             spotify.playlists
+               .map(
+                 (playlist) => `
+               <article class="card" data-open-spotify-playlist="${playlist.id}">
+                 <div class="cover" style="${playlist.image ? `background-image:url('${playlist.image}');background-size:cover` : coverStyle(["#12352a", "#1db954"])}"></div>
+                 <h3>${escapeHtml(playlist.name)}</h3>
+                 <p>${playlist.tracksTotal} треков · Spotify</p>
+               </article>`
+               )
+               .join("") || `<div class="empty">В Spotify пока нет плейлистов</div>`
+           }</div>`
+        : ""
+    }
     <h2 style="margin-top:20px">Плейлисты</h2>
     <div class="grid">${state.playlists.map(playlistCard).join("") || `<div class="empty">Плейлистов пока нет</div>`}</div>
     <h2 style="margin-top:24px">Артисты</h2>
@@ -417,15 +442,15 @@ function renderSpotify() {
   if (!spotify.accessToken) {
     els.view.innerHTML = `
       <section class="panel spotify-note">
-        <h2>Слушать Spotify в этом приложении</h2>
-        <p class="muted">Приложение не скачивает музыку. Вы входите в свой аккаунт Spotify, и треки играют через официальный плеер Spotify.</p>
+        <h2>Синхронизировать библиотеку Spotify</h2>
+        <p class="muted">После входа здесь появятся ваши плейлисты и любимые треки из Spotify. Свои файлы с телефона при этом никуда не денутся.</p>
         <ol>
-          <li>Откройте <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify Developer Dashboard</a> и создайте приложение.</li>
-          <li>В Redirect URIs добавьте <code>http://127.0.0.1:8000/callback.html</code>.</li>
-          <li>Скопируйте Client ID и вставьте его ниже.</li>
-          <li>Откройте программу именно по адресу <code>http://127.0.0.1:8000</code>, не через localhost.</li>
+          <li>Откройте <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">developer.spotify.com/dashboard</a> и создайте приложение. Это бесплатно.</li>
+          <li>В настройках приложения в поле Redirect URIs вставьте эту ссылку:<br /><code>${escapeHtml(spotifyRedirectUri())}</code></li>
+          <li>Скопируйте Client ID и вставьте его в поле ниже.</li>
+          <li>Нажмите «Войти в Spotify» и разрешите доступ.</li>
         </ol>
-        <p class="muted">Для воспроизведения внутри браузера нужен Spotify Premium. Плейлисты можно смотреть и без него.</p>
+        <p class="muted">Плейлисты можно смотреть на обычном аккаунте. Чтобы треки играли внутри приложения, нужен Spotify Premium.</p>
         <div class="spotify-form">
           <input id="spotifyClientId" type="text" placeholder="Client ID" value="${escapeHtml(spotify.clientId)}" />
           <button class="primary" id="spotifyLoginBtn">Войти в Spotify</button>

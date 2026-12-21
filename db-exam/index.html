@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Подготовка к экзамену по базам данных</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow">Oracle SQL и модели данных</p>
+      <h1>Экзамен по базам данных</h1>
+    </div>
+    <p class="score" id="score">0 / 0</p>
+  </header>
+
+  <main>
+    <section id="start" class="card">
+      <h2>Тренировка без готовых ответов</h2>
+      <p>Задания взяты из файла подготовки. Ответ на экране не показан. После кнопки «Проверить» сразу видно, верно ли, и какой ответ правильный.</p>
+      <label class="field">
+        Тема
+        <select id="topic"></select>
+      </label>
+      <label class="checkline">
+        <input type="checkbox" id="shuffle" checked>
+        Перемешать вопросы
+      </label>
+      <button type="button" id="startBtn">Начать</button>
+    </section>
+
+    <section id="quiz" class="card hidden">
+      <div class="meta">
+        <span id="progress"></span>
+        <span id="topicLabel"></span>
+      </div>
+      <h2 id="prompt"></h2>
+      <img id="figure" class="figure hidden" alt="Рисунок к заданию">
+      <div id="answerArea"></div>
+      <div class="actions">
+        <button type="button" id="checkBtn">Проверить</button>
+        <button type="button" id="nextBtn" class="secondary hidden">Дальше</button>
+      </div>
+      <div id="result" class="result hidden" role="status"></div>
+    </section>
+
+    <section id="finish" class="card hidden">
+      <h2>Готово</h2>
+      <p id="finishText"></p>
+      <div id="review"></div>
+      <button type="button" id="againBtn">Пройти ещё раз</button>
+    </section>
+  </main>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
